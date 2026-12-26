@@ -207,9 +207,19 @@ impl fmt::Debug for FragmentReceiver {
 
 impl FragmentReceiver {
     pub(crate) fn discard_before(&mut self, pending: MessageSeq) -> usize {
+        self.discard_unless(|seq| seq >= pending)
+    }
+
+    /// Discards messages more than `window` sequence numbers behind `newest`,
+    /// and returns their payload bytes.
+    pub(crate) fn discard_behind(&mut self, newest: MessageSeq, window: u16) -> usize {
+        self.discard_unless(|seq| newest.0.0.wrapping_sub(seq.0.0) <= window)
+    }
+
+    fn discard_unless(&mut self, kept: impl Fn(MessageSeq) -> bool) -> usize {
         let mut removed = 0usize;
         self.msgs.retain(|seq, msg| {
-            if *seq >= pending {
+            if kept(*seq) {
                 return true;
             }
             removed = removed
